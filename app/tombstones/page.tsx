@@ -453,7 +453,7 @@ function PdfPaymentOptionsPage() {
           {[
             ["Bank", "Capitec Business"],
             ["Account Name", "Poloko Tombstones"],
-            ["Account Number", "1055336916"],
+            ["Account Number", "1055369163"],
             ["Account Type", "Business Current"],
             ["Reference", "Surname & Initials"],
             ["Proof of Payment", "info@polokotombstones.co.za"],

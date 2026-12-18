@@ -590,7 +590,7 @@ function AdminQuotesPageContent() {
     doc.setTextColor(20, 17, 13);
     doc.setFont("helvetica", "normal");
     doc.setFontSize(8);
-    doc.text(["Account name: Poloko Tombstones (Pty) Ltd", "Bank: Capitec Business", "Account number: 1055336916", "Branch code: 250 066", `Reference: ${reference}`], 15, detailsY + 7);
+    doc.text(["Account name: Poloko Tombstones (Pty) Ltd", "Bank: Capitec Business", "Account number: 1055369163", "Branch code: 250 066", `Reference: ${reference}`], 15, detailsY + 7);
     doc.text("VAT: Not registered - no VAT charged", 15, detailsY + 42);
     doc.setTextColor(155, 116, 52);
     doc.setFont("helvetica", "bold");
