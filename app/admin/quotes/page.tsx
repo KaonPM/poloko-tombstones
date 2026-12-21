@@ -577,7 +577,19 @@ function AdminQuotesPageContent() {
     }
 
     const summaryHeight = documentKind === "quotation" ? 52 : 42;
-    const finalSectionHeight = 12 + summaryHeight + 10 + 57 + 18;
+    const bankingLines = [
+      "Account name: Poloko Tombstones (Pty) Ltd",
+      "Bank: Capitec Business",
+      "Account number: 1055369163",
+      "Branch code: 250 066",
+      `Reference: ${reference}`,
+    ];
+    const installationText = "Installation, where included, is quoted as a separate line item. Additional site requirements or out-of-area travel may be quoted separately.";
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(6.3);
+    const installationLines = doc.splitTextToSize(installationText, 82);
+    const detailsBlockHeight = Math.max(bankingLines.length, installationLines.length) * 6;
+    const finalSectionHeight = 12 + summaryHeight + 8 + detailsBlockHeight + 3;
     let summaryY = y + 12;
     if (summaryY + finalSectionHeight > pageFooterTop) {
       doc.addPage();
@@ -599,6 +611,12 @@ function AdminQuotesPageContent() {
       doc.setFontSize(9);
       doc.setTextColor(index === summary.length - 1 ? 155 : 20, index === summary.length - 1 ? 116 : 17, index === summary.length - 1 ? 52 : 13);
       doc.text(String(label), 122, lineY);
+      if (index === 0) {
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(5.8);
+        doc.setTextColor(92, 81, 69);
+        doc.text("(No VAT charged)", 132, lineY);
+      }
       doc.text(formatMoney(Number(value)), 190, lineY, { align: "right" });
     });
     doc.setDrawColor(218, 194, 155);
@@ -612,25 +630,23 @@ function AdminQuotesPageContent() {
     doc.setTextColor(20, 17, 13);
     doc.text(documentKind === "quotation" ? "50% deposit secures the order. Valid for 30 days." : "50% deposit secures the order.", 122, summaryY + (documentKind === "quotation" ? 45 : 36), { maxWidth: 65 });
 
-    const detailsY = summaryY + summaryHeight + 10;
+    const detailsY = summaryY + summaryHeight + 8;
     doc.setTextColor(155, 116, 52);
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(9);
+    doc.setFontSize(7.5);
     doc.text("BANKING DETAILS", 15, detailsY);
     doc.setTextColor(20, 17, 13);
     doc.setFont("helvetica", "normal");
-    doc.setFontSize(8);
-    doc.text(["Account name: Poloko Tombstones (Pty) Ltd", "Bank: Capitec Business", "Account number: 1055369163", "Branch code: 250 066", `Reference: ${reference}`], 15, detailsY + 7);
-    doc.setFontSize(6.5);
-    doc.setTextColor(92, 81, 69);
-    doc.text("VAT: Not registered - no VAT charged", 15, detailsY + 42);
+    doc.setFontSize(6.3);
+    doc.text(bankingLines, 15, detailsY + 6, { lineHeightFactor: 0.95 });
     doc.setTextColor(155, 116, 52);
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(9);
+    doc.setFontSize(7.5);
     doc.text("INSTALLATION", 112, detailsY);
     doc.setTextColor(20, 17, 13);
     doc.setFont("helvetica", "normal");
-    doc.text(doc.splitTextToSize("Installation, where included, is shown as a separate quotation line item. Additional site requirements or out-of-area travel may be quoted separately.", 82), 112, detailsY + 7);
+    doc.setFontSize(6.3);
+    doc.text(installationLines, 112, detailsY + 6, { lineHeightFactor: 0.95 });
 
     doc.setDrawColor(200, 169, 106);
     doc.line(15, pageFooterTop, 195, pageFooterTop);
