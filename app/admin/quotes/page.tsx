@@ -74,6 +74,10 @@ function displayDescription(description: string | null) {
   return (description || "").replace(/\s*\[polishing:[\d.]+\]/i, "").trim() || "-";
 }
 
+function quoteItemTotal(item: Pick<QuoteItem, "quantity" | "unit_price">) {
+  return Number((item.quantity * item.unit_price).toFixed(2));
+}
+
 const quoteStatuses = ["Draft", "Sent", "Accepted", "Declined", "Expired"];
 
 function AdminQuotesPageContent() {
@@ -108,6 +112,7 @@ function AdminQuotesPageContent() {
   const [items, setItems] = useState<QuoteItem[]>([emptyItem()]);
 
   const [documentType, setDocumentType] = useState<"Memorial" | "Raw Materials">("Memorial");
+  const [requiresDeposit, setRequiresDeposit] = useState(true);
   const [depositPercentage, setDepositPercentage] = useState(50);
   const [notes, setNotes] = useState("Quote valid for 30 days.");
   const [manualCustomer, setManualCustomer] = useState({ fullName: "", phone: "", email: "" });
@@ -233,8 +238,8 @@ function AdminQuotesPageContent() {
       return;
     }
 
-    const totalAmount = items.reduce((total, item) => total + item.quantity * item.unit_price, 0);
-    const depositAmount = totalAmount * (depositPercentage / 100);
+    const totalAmount = items.reduce((total, item) => total + quoteItemTotal(item), 0);
+    const depositAmount = requiresDeposit ? totalAmount * (depositPercentage / 100) : 0;
     const balanceAmount = totalAmount - depositAmount;
 
     if (editingQuote) {
@@ -278,7 +283,7 @@ function AdminQuotesPageContent() {
           description: item.description.trim() || null,
           quantity: item.quantity,
           unit_price: item.unit_price,
-          total_price: item.quantity * item.unit_price,
+          total_price: quoteItemTotal(item),
           material: documentType === "Raw Materials" ? item.item_name.trim() : null,
           dimensions: documentType === "Raw Materials" ? item.dimensions.trim() || null : null,
           square_meters: documentType === "Raw Materials" && item.square_meters !== "" ? Number(item.square_meters) : null,
@@ -397,7 +402,7 @@ function AdminQuotesPageContent() {
         description: item.description.trim() || null,
         quantity: item.quantity,
         unit_price: item.unit_price,
-        total_price: item.quantity * item.unit_price,
+        total_price: quoteItemTotal(item),
         material: documentType === "Raw Materials" ? item.item_name.trim() : null,
         dimensions: documentType === "Raw Materials" ? item.dimensions.trim() || null : null,
         square_meters: documentType === "Raw Materials" && item.square_meters !== "" ? Number(item.square_meters) : null,
@@ -427,6 +432,7 @@ function AdminQuotesPageContent() {
     setManualCustomer({ fullName: "", phone: "", email: "" });
     setItems([emptyItem()]);
     setDocumentType("Memorial");
+    setRequiresDeposit(true);
     setDepositPercentage(50);
     setNotes("Quote valid for 30 days.");
 
@@ -511,7 +517,7 @@ function AdminQuotesPageContent() {
       return starts;
     }, []);
     const columns = isRawMaterials ? rawColumnStarts : [15, 32, 105, 128, 153];
-    const headings = isRawMaterials ? ["MATERIAL", "DESCRIPTION", "L X W X H", "QTY", "M2", "POLISHING", "UNIT PRICE", "AMOUNT"] : ["ITEM", "DESCRIPTION", "QTY", "UNIT PRICE", "AMOUNT"];
+    const headings = isRawMaterials ? ["MATERIAL", "DESCRIPTION", "L X W X H", "QTY", "M2", "POLISHING", "PRICE / UNIT", "AMOUNT"] : ["ITEM", "DESCRIPTION", "QTY", "UNIT PRICE", "AMOUNT"];
 
     function drawTableHeader(tableY: number) {
       doc.setFillColor(20, 17, 13);
@@ -586,7 +592,8 @@ function AdminQuotesPageContent() {
       y += rowHeight;
     }
 
-    const summaryHeight = documentKind === "quotation" ? 52 : 42;
+    const hasDeposit = quote.deposit_amount > 0;
+    const summaryHeight = hasDeposit ? (documentKind === "quotation" ? 52 : 42) : 24;
     const bankingLines = [
       "Account name: Poloko Tombstones (Pty) Ltd",
       "Bank: Capitec Business",
@@ -612,9 +619,11 @@ function AdminQuotesPageContent() {
     }
     doc.setDrawColor(218, 194, 155);
     doc.roundedRect(117, summaryY, 78, summaryHeight, 2, 2);
-    const summary = documentKind === "quotation"
-      ? [["Total", quote.total_amount], ["Deposit required", quote.deposit_amount], ["Balance", quote.balance_amount]]
-      : [["Total due", quote.total_amount], ["Deposit required", quote.deposit_amount]];
+    const summary = hasDeposit
+      ? documentKind === "quotation"
+        ? [["Total", quote.total_amount], ["Deposit required", quote.deposit_amount], ["Balance", quote.balance_amount]]
+        : [["Total due", quote.total_amount], ["Deposit required", quote.deposit_amount]]
+      : [[documentKind === "quotation" ? "Total" : "Total due", quote.total_amount]];
     summary.forEach(([label, value], index) => {
       const lineY = summaryY + 8 + index * 9;
       doc.setFont("helvetica", index === summary.length - 1 ? "bold" : "normal");
@@ -627,16 +636,18 @@ function AdminQuotesPageContent() {
     doc.setFontSize(5.8);
     doc.setTextColor(92, 81, 69);
     doc.text("(No VAT charged)", 122, summaryY + 12);
-    doc.setDrawColor(218, 194, 155);
-    doc.line(122, summaryY + (documentKind === "quotation" ? 33 : 24), 190, summaryY + (documentKind === "quotation" ? 33 : 24));
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(6.5);
-    doc.setTextColor(155, 116, 52);
-    doc.text("PAYMENT TERMS", 122, summaryY + (documentKind === "quotation" ? 39 : 30));
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(6.2);
-    doc.setTextColor(20, 17, 13);
-    doc.text(documentKind === "quotation" ? "50% deposit secures the order. Valid for 30 days." : "50% deposit secures the order.", 122, summaryY + (documentKind === "quotation" ? 45 : 36), { maxWidth: 65 });
+    if (hasDeposit) {
+      doc.setDrawColor(218, 194, 155);
+      doc.line(122, summaryY + (documentKind === "quotation" ? 33 : 24), 190, summaryY + (documentKind === "quotation" ? 33 : 24));
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(6.5);
+      doc.setTextColor(155, 116, 52);
+      doc.text("PAYMENT TERMS", 122, summaryY + (documentKind === "quotation" ? 39 : 30));
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(6.2);
+      doc.setTextColor(20, 17, 13);
+      doc.text(documentKind === "quotation" ? "50% deposit secures the order. Valid for 30 days." : "50% deposit secures the order.", 122, summaryY + (documentKind === "quotation" ? 45 : 36), { maxWidth: 65 });
+    }
 
     const detailsY = summaryY + summaryHeight + 8;
     doc.setTextColor(155, 116, 52);
@@ -759,6 +770,7 @@ function AdminQuotesPageContent() {
     });
     setDocumentType(quote.document_type);
     setNotes(quote.notes || "");
+    setRequiresDeposit(quote.deposit_amount > 0);
     setDepositPercentage(quote.total_amount ? Number(((quote.deposit_amount / quote.total_amount) * 100).toFixed(2)) : 50);
     setSelectedProductId("");
     setItems(quoteItems.map((item) => ({
@@ -778,6 +790,7 @@ function AdminQuotesPageContent() {
     setEditingQuote(null);
     setItems([emptyItem()]);
     setNotes("Quote valid for 30 days.");
+    setRequiresDeposit(true);
     setDepositPercentage(50);
     setSelectedProductId("");
     setManualCustomer({ fullName: "", phone: "", email: "" });
@@ -1011,13 +1024,25 @@ function AdminQuotesPageContent() {
         })}
         <button type="button" onClick={() => setItems((current) => [...current, emptyItem()])} style={secondaryButton}>Add quotation item or allowance</button>
 
-        <input
-          type="number"
-          placeholder="Deposit percentage"
-          value={depositPercentage}
-          onChange={(e) => setDepositPercentage(Number(e.target.value))}
-          style={input}
-        />
+        <label style={formLabel}>
+          <input
+            type="checkbox"
+            checked={requiresDeposit}
+            onChange={(e) => setRequiresDeposit(e.target.checked)}
+            style={{ marginRight: "8px" }}
+          />
+          Require a deposit for this quotation
+        </label>
+
+        {requiresDeposit ? (
+          <input
+            type="number"
+            placeholder="Deposit percentage"
+            value={depositPercentage}
+            onChange={(e) => setDepositPercentage(Number(e.target.value))}
+            style={input}
+          />
+        ) : null}
 
         <textarea
           placeholder="Quote notes"
@@ -1028,19 +1053,21 @@ function AdminQuotesPageContent() {
 
         <div style={summaryBox}>
           <p>
-            <strong>Total:</strong> R{Number(items.reduce((total, item) => total + item.quantity * item.unit_price, 0)).toFixed(2)}
+            <strong>Total:</strong> R{Number(items.reduce((total, item) => total + quoteItemTotal(item), 0)).toFixed(2)}
           </p>
-          <p>
-            <strong>Deposit:</strong> R
-            {Number(items.reduce((total, item) => total + item.quantity * item.unit_price, 0) * (depositPercentage / 100)).toFixed(2)}
-          </p>
-          <p>
-            <strong>Balance:</strong> R
-            {Number(
-              items.reduce((total, item) => total + item.quantity * item.unit_price, 0) -
-                items.reduce((total, item) => total + item.quantity * item.unit_price, 0) * (depositPercentage / 100)
-            ).toFixed(2)}
-          </p>
+          {requiresDeposit ? <>
+            <p>
+              <strong>Deposit:</strong> R
+              {Number(items.reduce((total, item) => total + quoteItemTotal(item), 0) * (depositPercentage / 100)).toFixed(2)}
+            </p>
+            <p>
+              <strong>Balance:</strong> R
+              {Number(
+                items.reduce((total, item) => total + quoteItemTotal(item), 0) -
+                  items.reduce((total, item) => total + quoteItemTotal(item), 0) * (depositPercentage / 100)
+              ).toFixed(2)}
+            </p>
+          </> : <p style={workspaceHint}>No deposit will appear on the quotation.</p>}
         </div>
 
         <button type="submit" disabled={saving} style={button}>
@@ -1070,8 +1097,10 @@ function AdminQuotesPageContent() {
               </select>
             </label>
             <p>Total: R{Number(quote.total_amount).toFixed(2)}</p>
-            <p>Deposit: R{Number(quote.deposit_amount).toFixed(2)}</p>
-            <p>Balance: R{Number(quote.balance_amount).toFixed(2)}</p>
+            {quote.deposit_amount > 0 ? <>
+              <p>Deposit: R{Number(quote.deposit_amount).toFixed(2)}</p>
+              <p>Balance: R{Number(quote.balance_amount).toFixed(2)}</p>
+            </> : <p>No deposit required.</p>}
 
             <button onClick={() => void startEditingQuote(quote)} style={secondaryButton}>
               Edit Quotation
