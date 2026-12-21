@@ -64,6 +64,16 @@ type QuoteItem = {
   kilograms: number | "";
 };
 
+function polishingAmount(description: string | null) {
+  const match = description?.match(/\[polishing:([\d.]+)\]/i);
+  const amount = match ? Number(match[1]) : 0;
+  return Number.isFinite(amount) ? amount : 0;
+}
+
+function displayDescription(description: string | null) {
+  return (description || "").replace(/\s*\[polishing:[\d.]+\]/i, "").trim() || "-";
+}
+
 const quoteStatuses = ["Draft", "Sent", "Accepted", "Declined", "Expired"];
 
 function AdminQuotesPageContent() {
@@ -495,13 +505,13 @@ function AdminQuotesPageContent() {
 
     const pageFooterTop = 273;
     const tableBottom = 258;
-    const rawColumnWidths = [27, 34, 25, 11, 12, 12, 23, 36];
+    const rawColumnWidths = [25, 27, 27, 10, 12, 19, 24, 36];
     const rawColumnStarts = rawColumnWidths.reduce<number[]>((starts, _width, index) => {
       starts.push(index === 0 ? 15 : starts[index - 1] + rawColumnWidths[index - 1]);
       return starts;
     }, []);
     const columns = isRawMaterials ? rawColumnStarts : [15, 32, 105, 128, 153];
-    const headings = isRawMaterials ? ["MATERIAL", "DESCRIPTION", "L X W X H", "QTY", "M2", "KG", "UNIT PRICE", "AMOUNT"] : ["ITEM", "DESCRIPTION", "QTY", "UNIT PRICE", "AMOUNT"];
+    const headings = isRawMaterials ? ["MATERIAL", "DESCRIPTION", "L X W X H", "QTY", "M2", "POLISHING", "UNIT PRICE", "AMOUNT"] : ["ITEM", "DESCRIPTION", "QTY", "UNIT PRICE", "AMOUNT"];
 
     function drawTableHeader(tableY: number) {
       doc.setFillColor(20, 17, 13);
@@ -538,7 +548,7 @@ function AdminQuotesPageContent() {
       const rawCellLines = isRawMaterials
         ? [
             doc.splitTextToSize(item.material || item.item_name, rawColumnWidths[0] - 6),
-            doc.splitTextToSize(item.description || "-", rawColumnWidths[1] - 6),
+            doc.splitTextToSize(displayDescription(item.description), rawColumnWidths[1] - 6),
             doc.splitTextToSize(item.dimensions || "-", rawColumnWidths[2] - 6),
           ]
         : [];
@@ -558,7 +568,7 @@ function AdminQuotesPageContent() {
         const rawValues = [
           String(item.quantity),
           item.square_meters === null ? "-" : Number(item.square_meters).toFixed(3),
-          item.kilograms === null ? "-" : Number(item.kilograms).toFixed(1),
+          polishingAmount(item.description) ? formatMoney(polishingAmount(item.description)) : "-",
           formatMoney(Number(item.unit_price)),
           formatMoney(Number(item.total_price)),
         ];
