@@ -493,12 +493,8 @@ function AdminQuotesPageContent() {
     if (customer.phone) doc.text(customer.phone, 20, 77);
     if (customer.email) doc.text(customer.email, 20, 83);
 
-    const tableY = 102;
-    doc.setFillColor(20, 17, 13);
-    doc.rect(15, tableY, 180, 10, "F");
-    doc.setTextColor(255, 255, 255);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(isRawMaterials ? 5.8 : 7.5);
+    const pageFooterTop = 273;
+    const tableBottom = 258;
     const rawColumnWidths = [27, 34, 25, 11, 12, 12, 23, 36];
     const rawColumnStarts = rawColumnWidths.reduce<number[]>((starts, _width, index) => {
       starts.push(index === 0 ? 15 : starts[index - 1] + rawColumnWidths[index - 1]);
@@ -506,14 +502,37 @@ function AdminQuotesPageContent() {
     }, []);
     const columns = isRawMaterials ? rawColumnStarts : [15, 32, 105, 128, 153];
     const headings = isRawMaterials ? ["MATERIAL", "DESCRIPTION", "L X W X H", "QTY", "M2", "KG", "UNIT PRICE", "AMOUNT"] : ["ITEM", "DESCRIPTION", "QTY", "UNIT PRICE", "AMOUNT"];
-    headings.forEach((heading, index) => {
-      const width = isRawMaterials ? rawColumnWidths[index] : undefined;
-      const alignment = isRawMaterials && index >= 3 ? "right" : "left";
-      const x = alignment === "right" && width ? columns[index] + width - 3 : columns[index] + 3;
-      doc.text(heading, x, tableY + 6.5, { align: alignment });
-    });
-    let y = tableY + 10;
-    items.forEach((item, index) => {
+
+    function drawTableHeader(tableY: number) {
+      doc.setFillColor(20, 17, 13);
+      doc.rect(15, tableY, 180, 10, "F");
+      doc.setTextColor(255, 255, 255);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(isRawMaterials ? 5.8 : 7.5);
+      headings.forEach((heading, index) => {
+        const width = isRawMaterials ? rawColumnWidths[index] : undefined;
+        const alignment = isRawMaterials && index >= 3 ? "right" : "left";
+        const x = alignment === "right" && width ? columns[index] + width - 3 : columns[index] + 3;
+        doc.text(heading, x, tableY + 6.5, { align: alignment });
+      });
+      return tableY + 10;
+    }
+
+    function startTableContinuation() {
+      doc.addPage();
+      doc.setTextColor(155, 116, 52);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(9);
+      doc.text(`${title} - CONTINUED`, 15, 20);
+      doc.setTextColor(20, 17, 13);
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(8);
+      doc.text(`${documentKind === "quotation" ? "Quote" : "Proforma"} No: ${reference}`, 195, 20, { align: "right" });
+      return drawTableHeader(28);
+    }
+
+    let y = drawTableHeader(102);
+    for (const [index, item] of items.entries()) {
       const itemNameLines = isRawMaterials ? [] : doc.splitTextToSize(item.item_name, 14);
       const descriptionLines = isRawMaterials ? [] : doc.splitTextToSize(item.description || "-", 66);
       const rawCellLines = isRawMaterials
@@ -526,6 +545,7 @@ function AdminQuotesPageContent() {
       const rowHeight = isRawMaterials
         ? Math.max(13, Math.max(...rawCellLines.map((lines) => lines.length)) * 3.5 + 6)
         : Math.max(13, Math.max(itemNameLines.length, descriptionLines.length) * 4 + 6);
+      if (y + rowHeight > tableBottom) y = startTableContinuation();
       doc.setFillColor(index % 2 ? 255 : 250, index % 2 ? 252 : 247, index % 2 ? 248 : 239);
       doc.rect(15, y, 180, rowHeight, "F");
       doc.setDrawColor(218, 194, 155);
@@ -554,11 +574,21 @@ function AdminQuotesPageContent() {
         doc.text(formatMoney(Number(item.total_price)), 192, y + 6, { align: "right" });
       }
       y += rowHeight;
-    });
+    }
 
-    const summaryY = y + 12;
-    doc.setDrawColor(218, 194, 155);
     const summaryHeight = documentKind === "quotation" ? 52 : 42;
+    const finalSectionHeight = 12 + summaryHeight + 10 + 57 + 18;
+    let summaryY = y + 12;
+    if (summaryY + finalSectionHeight > pageFooterTop) {
+      doc.addPage();
+      doc.setTextColor(155, 116, 52);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(9);
+      doc.text("QUOTATION SUMMARY", 15, 20);
+      doc.setTextColor(20, 17, 13);
+      summaryY = 30;
+    }
+    doc.setDrawColor(218, 194, 155);
     doc.roundedRect(117, summaryY, 78, summaryHeight, 2, 2);
     const summary = documentKind === "quotation"
       ? [["Total", quote.total_amount], ["Deposit required", quote.deposit_amount], ["Balance", quote.balance_amount]]
@@ -582,7 +612,7 @@ function AdminQuotesPageContent() {
     doc.setTextColor(20, 17, 13);
     doc.text(documentKind === "quotation" ? "50% deposit secures the order. Valid for 30 days." : "50% deposit secures the order.", 122, summaryY + (documentKind === "quotation" ? 45 : 36), { maxWidth: 65 });
 
-    const detailsY = Math.max(summaryY + summaryHeight + 10, 185);
+    const detailsY = summaryY + summaryHeight + 10;
     doc.setTextColor(155, 116, 52);
     doc.setFont("helvetica", "bold");
     doc.setFontSize(9);
@@ -591,23 +621,26 @@ function AdminQuotesPageContent() {
     doc.setFont("helvetica", "normal");
     doc.setFontSize(8);
     doc.text(["Account name: Poloko Tombstones (Pty) Ltd", "Bank: Capitec Business", "Account number: 1055369163", "Branch code: 250 066", `Reference: ${reference}`], 15, detailsY + 7);
+    doc.setFontSize(6.5);
+    doc.setTextColor(92, 81, 69);
     doc.text("VAT: Not registered - no VAT charged", 15, detailsY + 42);
     doc.setTextColor(155, 116, 52);
     doc.setFont("helvetica", "bold");
+    doc.setFontSize(9);
     doc.text("INSTALLATION", 112, detailsY);
     doc.setTextColor(20, 17, 13);
     doc.setFont("helvetica", "normal");
-    doc.text(doc.splitTextToSize("Free installation is included within our local service areas. Outside these areas, R10.00 per kilometre applies from our nearest service point. Long-distance installations may be quoted separately.", 82), 112, detailsY + 7);
+    doc.text(doc.splitTextToSize("Installation, where included, is shown as a separate quotation line item. Additional site requirements or out-of-area travel may be quoted separately.", 82), 112, detailsY + 7);
 
     doc.setDrawColor(200, 169, 106);
-    doc.line(15, 275, 195, 275);
+    doc.line(15, pageFooterTop, 195, pageFooterTop);
     doc.setTextColor(20, 17, 13);
     doc.setFont("helvetica", "italic");
     doc.setFontSize(8);
-    doc.text(documentKind === "quotation" ? "Thank you for considering Poloko Tombstones. This quotation is subject to the terms stated above." : "Payment confirms acceptance of this proforma invoice and our payment terms.", 105, 282, { align: "center", maxWidth: 175 });
+    doc.text(documentKind === "quotation" ? "Thank you for considering Poloko Tombstones. This quotation is subject to the terms stated above." : "Payment confirms acceptance of this proforma invoice and our payment terms.", 105, pageFooterTop + 7, { align: "center", maxWidth: 175 });
     doc.setFont("helvetica", "bold");
     doc.setTextColor(155, 116, 52);
-    doc.text("POLOKO TOMBSTONES  |  A LEGACY CARVED IN STONE", 105, 289, { align: "center" });
+    doc.text("POLOKO TOMBSTONES  |  A LEGACY CARVED IN STONE", 105, pageFooterTop + 14, { align: "center" });
 
     return doc;
   }
