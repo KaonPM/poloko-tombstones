@@ -531,7 +531,7 @@ function AdminQuotesPageContent() {
       return drawTableHeader(28);
     }
 
-    let y = drawTableHeader(102);
+    let y = drawTableHeader(92);
     for (const [index, item] of items.entries()) {
       const itemNameLines = isRawMaterials ? [] : doc.splitTextToSize(item.item_name, 14);
       const descriptionLines = isRawMaterials ? [] : doc.splitTextToSize(item.description || "-", 66);
@@ -588,9 +588,9 @@ function AdminQuotesPageContent() {
     doc.setFont("helvetica", "normal");
     doc.setFontSize(6.3);
     const installationLines = doc.splitTextToSize(installationText, 82);
-    const detailsBlockHeight = Math.max(bankingLines.length, installationLines.length) * 6;
-    const finalSectionHeight = 12 + summaryHeight + 8 + detailsBlockHeight + 3;
-    let summaryY = y + 12;
+    const detailsBlockHeight = Math.max(bankingLines.length, installationLines.length) * 5.7;
+    const finalSectionHeight = 8 + summaryHeight + 8 + detailsBlockHeight + 3;
+    let summaryY = y + 8;
     if (summaryY + finalSectionHeight > pageFooterTop) {
       doc.addPage();
       doc.setTextColor(155, 116, 52);
@@ -638,7 +638,7 @@ function AdminQuotesPageContent() {
     doc.setTextColor(20, 17, 13);
     doc.setFont("helvetica", "normal");
     doc.setFontSize(6.3);
-    doc.text(bankingLines, 15, detailsY + 6, { lineHeightFactor: 0.95 });
+    doc.text(bankingLines, 15, detailsY + 6, { lineHeightFactor: 0.9 });
     doc.setTextColor(155, 116, 52);
     doc.setFont("helvetica", "bold");
     doc.setFontSize(7.5);
@@ -646,7 +646,7 @@ function AdminQuotesPageContent() {
     doc.setTextColor(20, 17, 13);
     doc.setFont("helvetica", "normal");
     doc.setFontSize(6.3);
-    doc.text(installationLines, 112, detailsY + 6, { lineHeightFactor: 0.95 });
+    doc.text(installationLines, 112, detailsY + 6, { lineHeightFactor: 0.9 });
 
     doc.setDrawColor(200, 169, 106);
     doc.line(15, pageFooterTop, 195, pageFooterTop);
