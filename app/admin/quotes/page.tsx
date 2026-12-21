@@ -611,14 +611,12 @@ function AdminQuotesPageContent() {
       doc.setFontSize(9);
       doc.setTextColor(index === summary.length - 1 ? 155 : 20, index === summary.length - 1 ? 116 : 17, index === summary.length - 1 ? 52 : 13);
       doc.text(String(label), 122, lineY);
-      if (index === 0) {
-        doc.setFont("helvetica", "normal");
-        doc.setFontSize(5.8);
-        doc.setTextColor(92, 81, 69);
-        doc.text("(No VAT charged)", 132, lineY);
-      }
       doc.text(formatMoney(Number(value)), 190, lineY, { align: "right" });
     });
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(5.8);
+    doc.setTextColor(92, 81, 69);
+    doc.text("(No VAT charged)", 122, summaryY + 12);
     doc.setDrawColor(218, 194, 155);
     doc.line(122, summaryY + (documentKind === "quotation" ? 33 : 24), 190, summaryY + (documentKind === "quotation" ? 33 : 24));
     doc.setFont("helvetica", "bold");
